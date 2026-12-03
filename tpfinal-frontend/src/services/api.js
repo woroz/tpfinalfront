@@ -563,6 +563,17 @@ export async function obtenerReportesAdmin() {
   return request("/admin/reportes");
 }
 
+export async function reportarProfesor(entrada) {
+  const resultado = await request("/reportes", {
+    method: "POST",
+    body: JSON.stringify(entrada),
+  });
+  if (!resultado.nuevoReporte?.id_reporte) {
+    throw new Error("No se pudo confirmar el envío del reporte. Revisá su estado antes de volver a intentarlo.");
+  }
+  return resultado;
+}
+
 export async function actualizarEstadoReporte(idReporte, estado) {
   return request(`/admin/reportes/${encodeURIComponent(idReporte)}/estado`, {
     method: "PATCH",

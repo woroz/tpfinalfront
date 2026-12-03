@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { reportarProfesor } from '../services/api';
 import '../styles/reportes.css';
 
 const MOTIVOS_REPORTE = [
@@ -26,30 +27,15 @@ export const ModalReportar = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     const motivoFinal = motivo === "Otro motivo" ? otroDetalle.trim() : motivo;
-    if (!motivoFinal) return;
+    if (!motivoFinal || (motivo === "Otro motivo" && motivoFinal.length < 3)) return;
     setLoading(true);
     setError(null);
 
     try {
-      const token = localStorage.getItem('token'); 
-      console.log("ID recibido en ModalReportar:", idProfesor);
-      const response = await fetch('/api/reportes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          id_usuario_reportado: idProfesor,
-          motivo: motivoFinal
-        })
+      await reportarProfesor({
+        id_usuario_reportado: idProfesor,
+        motivo: motivoFinal,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Hubo un error al procesar el reporte.');
-      }
 
       if (onSuccess) onSuccess();
       setMotivo('');
@@ -61,7 +47,7 @@ export const ModalReportar = ({
       setLoading(false);
     }
   };
-  const botonDeshabilitado = !motivo || loading || (motivo === "Otro motivo" && !otroDetalle.trim());
+  const botonDeshabilitado = !motivo || loading || (motivo === "Otro motivo" && otroDetalle.trim().length < 3);
 
   return (
     <div className="modal-overlay">
@@ -79,6 +65,7 @@ export const ModalReportar = ({
         <p className="modal-description">
           Estás reportando al profesor <span className="modal-highlight">{nombreProfesor}</span>. Tu reporte será revisado por el equipo de administración de forma confidencial.
         </p>
+        <p className="modal-description">Solo podés reportar a un profesor con quien tengas una reserva confirmada.</p>
 
         <form onSubmit={handleSubmit} className="modal-form">
           <div>
@@ -111,6 +98,7 @@ export const ModalReportar = ({
                 rows={3}
                 maxLength={250}
               />
+              <small>Escribí al menos 3 caracteres.</small>
             </div>
           )}
 
