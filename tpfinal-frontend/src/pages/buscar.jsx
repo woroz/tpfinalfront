@@ -20,12 +20,45 @@ const CARTO_TILES = {
   attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
 };
 
-const professorIcon = L.divIcon({
+// Marcador por defecto (profesor sin foto): se ve igual que antes
+const defaultProfessorIcon = L.divIcon({
   className: "professor-marker-wrapper",
   html: `<span class="professor-marker"><img src="${professorImage}" alt="" /></span>`,
   iconSize: [42, 42],
   iconAnchor: [21, 21],
 });
+
+// Cache para no recrear el divIcon en cada render
+const photoIconCache = new Map();
+
+// id_profesor -> url de la foto (o null si no tiene). Vive mientras la app esté abierta.
+const avatarCache = new Map();
+
+function getAvatarUrl(professor) {
+  return professor.usuario?.perfil?.avatarURL
+    || professor.perfil?.avatarURL
+    || professor.avatarURL
+    || null;
+}
+
+const PHOTO_MARKER_STYLE = "display:block;width:42px;height:42px;box-sizing:border-box;padding:0;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.35);overflow:hidden;background-color:transparent;background-size:cover;background-position:center;background-repeat:no-repeat;";
+
+function getProfessorIcon(professor, fetchedAvatarUrl) {
+  const avatarUrl = getAvatarUrl(professor) || fetchedAvatarUrl;
+  if (!avatarUrl) return defaultProfessorIcon;
+
+  const cached = photoIconCache.get(avatarUrl);
+  if (cached) return cached;
+
+  const icon = L.divIcon({
+    className: "professor-marker-wrapper",
+    html: `<span class="professor-marker professor-marker--photo" style="${PHOTO_MARKER_STYLE}background-image:url('${encodeURI(avatarUrl).replace(/'/g, "%27")}');"></span>`,
+    iconSize: [42, 42],
+    iconAnchor: [21, 21],
+  });
+  photoIconCache.set(avatarUrl, icon);
+  return icon;
+}
 
 function calculateDistanceInKm([fromLatitude, fromLongitude], professor) {
   const latitude = Number(professor.latitud_prof);
@@ -137,6 +170,44 @@ export default function Buscar() {
   const [classResults, setClassResults] = useState([]);
   const [classSearchDone, setClassSearchDone] = useState(false);
   const [searchingClasses, setSearchingClasses] = useState(false);
+
+  const [avatars, setAvatars] = useState({});
+  const requestedAvatars = useRef(new Set());
+
+  // La búsqueda no trae la foto: la pedimos al perfil (una sola vez por profesor)
+  useEffect(() => {
+    const fromCache = {};
+
+    profesores.forEach(async (professor) => {
+      const id = professor.id_profesor;
+      if (!id || getAvatarUrl(professor)) return;
+
+      // Ya lo sabemos de una búsqueda anterior: sin pedir nada
+      if (avatarCache.has(id)) {
+        const cachedUrl = avatarCache.get(id);
+        if (cachedUrl) fromCache[id] = cachedUrl;
+        return;
+      }
+      if (requestedAvatars.current.has(id)) return;
+      requestedAvatars.current.add(id);
+
+      try {
+        const response = await obtenerPerfilProfesor(id);
+        const url = getAvatarUrl(response.perfil || {});
+        avatarCache.set(id, url);          // null = no tiene foto
+        if (url) {
+          new Image().src = encodeURI(url); // precarga para que aparezca al instante
+          setAvatars((prev) => ({ ...prev, [id]: url }));
+        }
+      } catch {
+        requestedAvatars.current.delete(id);
+      }
+    });
+
+    if (Object.keys(fromCache).length) {
+      setAvatars((prev) => ({ ...prev, ...fromCache }));
+    }
+  }, [profesores]);
 
   async function loadProfessors(mapCenter, filters = {}) {
     setSearchingProfessors(true);
@@ -458,7 +529,7 @@ export default function Buscar() {
             <Marker
               key={profesor.id_profesor}
               position={[Number(profesor.latitud_prof), Number(profesor.longitud_prof)]}
-              icon={professorIcon}
+              icon={getProfessorIcon(profesor, avatars[profesor.id_profesor])}
               eventHandlers={{ click: () => handleProfessorClick(profesor) }}
             />
           ))}

@@ -29,9 +29,17 @@ function getProfessorName(professor) {
   return professor.usuario?.nombre || professor.nombre || professor.usuario?.email || "Profesor";
 }
 
+function getAvatarUrl(professor) {
+  return professor.usuario?.perfil?.avatarURL
+    || professor.perfil?.avatarURL
+    || professor.avatarURL
+    || null;
+}
+
 export default function ProfessorCard({ professor, onClose }) {
   const navigate = useNavigate();
   const { usuario } = useAuth();
+  const avatarUrl = getAvatarUrl(professor);
 
   return (
     <article
@@ -43,9 +51,30 @@ export default function ProfessorCard({ professor, onClose }) {
           ×
         </button>
         <div className="profile-preview-top">
-          <div className="modal-avatar">
-            <img src={professor.usuario?.perfil?.avatarURL || professor.perfil?.avatarURL || professorImage} alt="" />
-          </div>
+          {avatarUrl ? (
+            <div
+              className="modal-avatar modal-avatar--photo"
+              role="img"
+              aria-label={getProfessorName(professor)}
+              style={{
+                backgroundColor: "transparent",
+                backgroundImage: `url("${encodeURI(avatarUrl)}")`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                backgroundRepeat: "no-repeat",
+                padding: 0,
+                border: "none",
+                outline: "none",
+                boxShadow: "none",
+                overflow: "hidden",
+                borderRadius: "50%",
+              }}
+            />
+          ) : (
+            <div className="modal-avatar">
+              <img src={professorImage} alt="" />
+            </div>
+          )}
           <div>
             <h2 id="professor-card-title">{getProfessorName(professor)}</h2>
             <button
